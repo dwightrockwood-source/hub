@@ -40,7 +40,7 @@ swiftc -O -swift-version 5 -target arm64-apple-macos13.0 -parse-as-library \
   -o "$APP/Contents/MacOS/Hub" "$HERE"/src/*.swift \
   -F "$SPARKLE" -Xlinker -rpath -Xlinker @executable_path/../Frameworks \
   -framework Sparkle -framework SwiftUI -framework AppKit -framework ApplicationServices \
-  -framework ServiceManagement -framework IOKit -framework CoreWLAN -framework CoreAudio
+  -framework ServiceManagement -framework IOKit -framework CoreWLAN -framework CoreAudio -framework Network -framework Security
 
 cp "$HERE/Info.plist" "$APP/Contents/Info.plist"
 ditto "$SPARKLE/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"

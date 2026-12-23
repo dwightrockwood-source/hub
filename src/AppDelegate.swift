@@ -27,6 +27,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var refreshingIndicator = false
     var pendingBrightness: Int?
     var brightnessWork: DispatchWorkItem?
+    let bambuManager = BambuPrinterManager()
 
     lazy var updaterController: SPUStandardUpdaterController = {
         SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
@@ -40,6 +41,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
 
         BrightnessController.shared.controlMode = model.config.brightnessControlMode
         BrightnessController.shared.restoreShadeIfNeeded()
+
+        bambuManager.onSnapshot = { [weak self] snap in
+            DispatchQueue.main.async {
+                self?.model.bambuSnapshot = snap
+            }
+        }
+        bambuManager.configure(model.config.bambuPrinter)
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "square.grid.2x2.fill", accessibilityDescription: appDisplayName)
@@ -59,7 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 openSettingsWindow()
             },
             quit: { NSApp.terminate(nil) },
-            setBrightness: { [self] v in setBrightness(v) }
+            setBrightness: { [self] v in setBrightness(v) },
+            refreshBambu: { [self] in bambuManager.refreshNow() }
         )
         let vc = NSHostingController(rootView: root)
         vc.sizingOptions = [.preferredContentSize]
@@ -99,6 +108,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         model.keepAwakeActive = QuickActionRunner.shared.keepAwakeActive
         refreshBrightness()
         refreshIndicator()
+        if model.config.bambuPrinter.enabled && model.config.bambuPrinter.isConfigured {
+            bambuManager.refreshNow()
+        }
         NSApp.activate(ignoringOtherApps: true)
         popover.show(relativeTo: b.bounds, of: b, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
@@ -188,6 +200,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 if cfg.brightnessControlMode != .darkOverlay {
                     BrightnessController.shared.hideShade()
                 }
+                bambuManager.configure(cfg.bambuPrinter)
             },
             runButton: { [self] btn in runButton(btn) },
             refreshIndicator: { [self] in refreshIndicator() },
@@ -207,7 +220,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             exportConfig: { [self] in exportConfig() },
             importConfig: { [self] in importConfig() },
             pickApps: { [self] completion in pickApps(completion) },
-            pickFolder: { [self] completion in pickFolder(completion) }
+            pickFolder: { [self] completion in pickFolder(completion) },
+            testBambuConnection: { cfg, completion in
+                BambuPrinterManager.testConnection(config: cfg, completion: completion)
+            },
+            reconnectBambu: { [self] in bambuManager.refreshNow() }
         )
 
         let view = SettingsWindowView(model: model, actions: actions)
@@ -313,9 +330,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         p.nameFieldStringValue = "Hub-Setup.json"
         p.allowedContentTypes = [.json]
         if p.runModal() == .OK, let url = p.url {
+            var exportable = model.config
+            exportable.bambuPrinter = exportable.bambuPrinter.sanitizedForExport()
             let enc = JSONEncoder()
             enc.outputFormatting = [.prettyPrinted, .sortedKeys]
-            if let data = try? enc.encode(model.config) {
+            if let data = try? enc.encode(exportable) {
                 try? data.write(to: url, options: .atomic)
             }
         }
@@ -332,6 +351,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             model.config = cfg
             ConfigStore.save(cfg)
             BrightnessController.shared.controlMode = cfg.brightnessControlMode
+            bambuManager.configure(cfg.bambuPrinter)
             refreshBrightness()
             refreshIndicator()
         }

@@ -200,6 +200,207 @@ struct BrightnessRow: View {
     }
 }
 
+
+struct BambuPrinterCard: View {
+    let config: BambuPrinterConfig
+    let snapshot: BambuPrinterSnapshot
+    var onRefresh: (() -> Void)? = nil
+
+    private var accentColor: Color {
+        switch snapshot.connection {
+        case .disconnected, .failed:
+            return Color(nsColor: .systemGray)
+        case .connecting:
+            return .blue
+        case .connected:
+            switch snapshot.phase {
+            case .running, .prepare: return .accentColor
+            case .pause: return .orange
+            case .finish: return .green
+            case .failed: return .red
+            case .idle, .unknown: return Color(nsColor: .systemGray)
+            }
+        }
+    }
+
+    private var progressFraction: Double {
+        guard snapshot.connection.isConnected else { return 0 }
+        switch snapshot.phase {
+        case .finish: return 1.0
+        case .running, .pause, .prepare, .failed:
+            return Double(min(100, max(0, snapshot.percent))) / 100.0
+        case .idle, .unknown:
+            return 0
+        }
+    }
+
+    private var showPercent: Bool {
+        guard snapshot.connection.isConnected else { return false }
+        switch snapshot.phase {
+        case .running, .pause, .finish, .prepare: return true
+        default: return false
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            // Header row: icon, printer name, status badge, percentage
+            HStack(spacing: 6) {
+                Image(systemName: "cube.transparent.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(accentColor)
+                Text(config.displayName)
+                    .font(.system(size: 12, weight: .semibold))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(snapshot.statusBadgeText)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(accentColor)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(accentColor.opacity(0.14)))
+                if showPercent {
+                    Text("\(snapshot.phase == .finish ? 100 : snapshot.percent)%")
+                        .font(.system(size: 11.5, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+                }
+            }
+
+            // Sleek animated progress bar
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule()
+                        .fill(Color.primary.opacity(0.09))
+                    if progressFraction > 0 {
+                        Capsule()
+                            .fill(barFillStyle)
+                            .frame(width: max(6, geo.size.width * progressFraction))
+                            .animation(.easeInOut(duration: 0.35), value: progressFraction)
+                    }
+                }
+            }
+            .frame(height: 6)
+
+            // Compact sub-row
+            subRow
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 9)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(Color.primary.opacity(0.055))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 1)
+        )
+    }
+
+    private var barFillStyle: AnyShapeStyle {
+        switch snapshot.phase {
+        case .finish:
+            return AnyShapeStyle(Color.green.gradient)
+        case .pause:
+            return AnyShapeStyle(Color.orange.gradient)
+        case .failed:
+            return AnyShapeStyle(Color.red.gradient)
+        default:
+            return AnyShapeStyle(LinearGradient(colors: [Color.accentColor, Color.cyan], startPoint: .leading, endPoint: .trailing))
+        }
+    }
+
+    @ViewBuilder
+    private var subRow: some View {
+        switch snapshot.connection {
+        case .connecting:
+            HStack(spacing: 5) {
+                ProgressView().controlSize(.mini).scaleEffect(0.75)
+                Text(config.isConfigured ? "Connecting to \(config.trimmedIP)…" : "Configure printer in Settings")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer()
+            }
+
+        case .disconnected, .failed:
+            HStack(spacing: 6) {
+                Text(config.isConfigured ? "Offline" : "Not configured")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer()
+                if let onRefresh = onRefresh, config.isConfigured {
+                    Button(action: onRefresh) {
+                        HStack(spacing: 3) {
+                            Image(systemName: "arrow.clockwise")
+                                .font(.system(size: 9.5, weight: .semibold))
+                            Text("Retry")
+                                .font(.system(size: 10, weight: .medium))
+                        }
+                        .foregroundStyle(.secondary)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Reconnect to printer")
+                }
+            }
+
+        case .connected:
+            if snapshot.isActivelyPrintingOrPaused {
+                HStack(spacing: 6) {
+                    if !snapshot.jobName.isEmpty {
+                        Text(snapshot.jobName)
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    Spacer(minLength: 4)
+                    HStack(spacing: 5) {
+                        if let layer = snapshot.formattedLayerText {
+                            Text(layer)
+                                .font(.system(size: 10))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        if snapshot.formattedLayerText != nil && snapshot.formattedRemainingTime != nil {
+                            Text("·").font(.system(size: 10)).foregroundStyle(.tertiary)
+                        }
+                        if let rem = snapshot.formattedRemainingTime {
+                            Text(rem)
+                                .font(.system(size: 10, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } else if snapshot.phase == .finish {
+                HStack(spacing: 6) {
+                    Text(snapshot.jobName.isEmpty ? "Print complete" : "\(snapshot.jobName) · Complete")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer()
+                }
+            } else {
+                HStack(spacing: 6) {
+                    Text("Ready · Idle")
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 4)
+                    if let temps = snapshot.formattedTempsText {
+                        Text(temps)
+                            .font(.system(size: 10))
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+    }
+}
+
 // MARK: - Main Popover View
 
 struct PanelView: View {
@@ -208,6 +409,7 @@ struct PanelView: View {
     var openSettings: () -> Void
     var quit: () -> Void
     var setBrightness: (Int) -> Void
+    var refreshBambu: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -252,6 +454,14 @@ struct PanelView: View {
 
             if model.config.showBrightness {
                 BrightnessRow(model: model, setBrightness: setBrightness)
+            }
+
+            if model.bambuSnapshot.shouldShowInPanel(config: model.config.bambuPrinter) {
+                BambuPrinterCard(
+                    config: model.config.bambuPrinter,
+                    snapshot: model.bambuSnapshot,
+                    onRefresh: refreshBambu
+                )
             }
 
             Divider()

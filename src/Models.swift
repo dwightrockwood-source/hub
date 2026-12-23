@@ -407,19 +407,22 @@ struct HubConfig: Codable, Equatable {
     var showBrightness: Bool = true
     var brightnessControlMode: BrightnessControlMode = .darkOverlay
     var topIndicator: TopIndicatorConfig
+    var bambuPrinter: BambuPrinterConfig = BambuPrinterConfig()
 
     enum CodingKeys: String, CodingKey {
-        case version, buttons, showButtons, showBrightness, brightnessControlMode, topIndicator, statusDot
+        case version, buttons, showButtons, showBrightness, brightnessControlMode, topIndicator, statusDot, bambuPrinter
     }
 
     init(version: Int = 3, buttons: [HubButton], showButtons: Bool = true, showBrightness: Bool = true,
-         brightnessControlMode: BrightnessControlMode = .darkOverlay, topIndicator: TopIndicatorConfig) {
+         brightnessControlMode: BrightnessControlMode = .darkOverlay, topIndicator: TopIndicatorConfig,
+         bambuPrinter: BambuPrinterConfig = BambuPrinterConfig()) {
         self.version = version
         self.buttons = buttons
         self.showButtons = showButtons
         self.showBrightness = showBrightness
         self.brightnessControlMode = brightnessControlMode
         self.topIndicator = topIndicator
+        self.bambuPrinter = bambuPrinter
     }
 
     init(from decoder: Decoder) throws {
@@ -440,6 +443,7 @@ struct HubConfig: Codable, Equatable {
         } else {
             topIndicator = TopIndicatorConfig(kind: .battery, customLabel: "", networkHost: "")
         }
+        bambuPrinter = try c.decodeIfPresent(BambuPrinterConfig.self, forKey: .bambuPrinter) ?? BambuPrinterConfig()
     }
 
     func encode(to encoder: Encoder) throws {
@@ -450,6 +454,7 @@ struct HubConfig: Codable, Equatable {
         try c.encode(showBrightness, forKey: .showBrightness)
         try c.encode(brightnessControlMode, forKey: .brightnessControlMode)
         try c.encode(topIndicator, forKey: .topIndicator)
+        try c.encode(bambuPrinter, forKey: .bambuPrinter)
     }
 }
 
@@ -672,6 +677,7 @@ enum StatusDotState { case checking, online, offline }
 final class HubModel: ObservableObject {
     @Published var config: HubConfig = ConfigStore.load()
     @Published var indicator: TopIndicatorSnapshot = .hidden
+    @Published var bambuSnapshot: BambuPrinterSnapshot = BambuPrinterSnapshot()
     @Published var accessibilityOK = true
     @Published var brightness: Double = 100
     @Published var activeBrightnessDescription: String = ""

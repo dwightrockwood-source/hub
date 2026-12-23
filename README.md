@@ -14,7 +14,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/dwightrockwood-source/hub?label=release&color=brightgreen)](https://github.com/dwightrockwood-source/hub/releases/latest)
 [![GitHub Stars](https://img.shields.io/github/stars/dwightrockwood-source/hub?style=social)](https://github.com/dwightrockwood-source/hub/stargazers)
 
-### [⬇️ Download Hub v2.1.2 (.dmg)](https://github.com/dwightrockwood-source/hub/releases/download/v2.1.2/Hub.dmg)
+### [⬇️ Download Hub v2.2.0 (.dmg)](https://github.com/dwightrockwood-source/hub/releases/download/v2.2.0/Hub.dmg)
 
 <img src="assets/preview.png" alt="Hub menu bar popover and the Settings Studio with live drag-and-drop preview, window mode recorder, and top indicators" width="100%">
 
@@ -43,6 +43,7 @@ Hub lives in your menu bar and puts the things you do all day — arranging wind
 | 🎨 | **Per-Button Styling** | Pick each button's name, icon (from a categorized symbol library), and color, plus Compact / Regular / Large tile heights. Show or hide any button. |
 | 🔆 | **Dual Brightness Control** | Use **real display brightness** (built-in screen, Apple displays, and external monitors with DDC/CI) or a click-through **Dark Overlay** dimmer for monitors and adapters that block hardware brightness. Or hide the slider. |
 | 📊 | **Live Top Indicators** | Put a live status pill at the top of Hub: Battery, Wi-Fi, CPU & Memory, Audio Output, Keep Awake, Clock & Date, or a Network Device check that shows if another computer on your network is online. |
+| 🖨️ | **Bambu Lab 3D Printer Progress Bar** | Optional live progress card inside Hub over LAN Only Mode MQTT (zero external dependencies) — shows print percentage, time remaining, layer progress, nozzle/bed temps, and a built-in **Test Connection** tool in Settings. |
 | 💾 | **Export & Import Setups** | Back up or share your whole Hub layout as a JSON file, or start fresh with the Clean Starter setup. |
 | 🚀 | **Launch at Login** | Optional, one toggle. |
 
@@ -50,7 +51,7 @@ Hub lives in your menu bar and puts the things you do all day — arranging wind
 
 ### Option 1 — Download (easiest)
 
-1. Download **[Hub v2.1.2 (.dmg)](https://github.com/dwightrockwood-source/hub/releases/download/v2.1.2/Hub.dmg)**.
+1. Download **[Hub v2.2.0 (.dmg)](https://github.com/dwightrockwood-source/hub/releases/download/v2.2.0/Hub.dmg)**.
 2. Open the DMG and drag **Hub** into **Applications**.
 3. Open Hub — it appears as a grid icon in your menu bar. Click it, then open **Settings** to customize.
 
@@ -86,6 +87,7 @@ hub/
 │   ├── Brightness.swift      Display brightness + dark overlay dimmer
 │   ├── QuickActions.swift    Plug-and-play quick actions
 │   ├── TopIndicators.swift   Live top status indicators
+│   ├── BambuPrinter.swift    Native LAN MQTT client & delta-state tracker
 │   └── NetworkDeviceCheck.swift
 ├── assets/               Icon and preview images
 ├── Info.plist

@@ -8,6 +8,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case customize = "Customize"
     case indicator = "Top Indicator"
     case brightness = "Brightness"
+    case printer = "3D Printer"
     case general = "General"
     case updates = "Updates"
 
@@ -18,6 +19,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .customize: return "square.grid.2x2.fill"
         case .indicator: return "dot.radiowaves.left.and.right"
         case .brightness: return "sun.max.fill"
+        case .printer: return "cube.transparent.fill"
         case .general: return "gearshape.fill"
         case .updates: return "arrow.triangle.2.circlepath"
         }
@@ -28,6 +30,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .customize: return .indigo
         case .indicator: return .green
         case .brightness: return .orange
+        case .printer: return .teal
         case .general: return .gray
         case .updates: return .blue
         }
@@ -46,6 +49,8 @@ struct SettingsActions {
     var importConfig: () -> Void
     var pickApps: (@escaping ([String]) -> Void) -> Void
     var pickFolder: (@escaping (String) -> Void) -> Void
+    var testBambuConnection: (BambuPrinterConfig, @escaping (Bool, String) -> Void) -> Void
+    var reconnectBambu: () -> Void
 }
 
 // Reusable elevated card matching native macOS Settings aesthetics
@@ -166,6 +171,8 @@ struct SettingsWindowView: View {
                     TopIndicatorSettingsView(model: model, actions: actions)
                 case .brightness:
                     BrightnessSettingsView(model: model, actions: actions)
+                case .printer:
+                    BambuPrinterSettingsView(model: model, actions: actions)
                 case .general:
                     GeneralSettingsView(model: model, actions: actions)
                 case .updates:
@@ -261,6 +268,13 @@ struct CustomizeStudioView: View {
                                         .frame(width: 34, alignment: .trailing)
                                 }
                                 .opacity(0.8)
+                            }
+
+                            if model.config.bambuPrinter.enabled {
+                                BambuPrinterCard(
+                                    config: model.config.bambuPrinter,
+                                    snapshot: model.bambuSnapshot
+                                )
                             }
 
                             Divider()
@@ -1592,6 +1606,202 @@ struct UpdatesSettingsView: View {
 
                 Text("Updates are cryptographically signed with EdDSA and keep your custom layout and macOS Privacy/Accessibility permissions intact.")
                     .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal, 4)
+            }
+            .padding(.horizontal, 30)
+            .padding(.vertical, 26)
+        }
+    }
+}
+
+
+// MARK: - Bambu Lab 3D Printer Settings
+
+struct BambuPrinterSettingsView: View {
+    @ObservedObject var model: HubModel
+    let actions: SettingsActions
+
+    @State private var showAccessCode = false
+    @State private var testing = false
+    @State private var testOK: Bool? = nil
+    @State private var testMessage: String = ""
+
+    private func update(_ mutate: (inout BambuPrinterConfig) -> Void) {
+        var cfg = model.config
+        mutate(&cfg.bambuPrinter)
+        actions.saveConfig(cfg)
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("3D Printer")
+                        .font(.system(size: 20, weight: .bold))
+                    Text("Show a sleek live progress bar for a Bambu Lab printer over LAN.")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(.secondary)
+                }
+
+                SettingsCard(title: "Display") {
+                    Toggle("Show Bambu Lab printer progress bar", isOn: Binding(
+                        get: { model.config.bambuPrinter.enabled },
+                        set: { enabled in update { $0.enabled = enabled } }
+                    ))
+                    .toggleStyle(.switch)
+
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Toggle("Only show while printing", isOn: Binding(
+                            get: { model.config.bambuPrinter.onlyShowWhenPrinting },
+                            set: { only in update { $0.onlyShowWhenPrinting = only } }
+                        ))
+                        .toggleStyle(.switch)
+                        .disabled(!model.config.bambuPrinter.enabled)
+
+                        Text("Hides the card when your printer is idle or offline, and shows it while printing, paused, or just finished.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                    }
+                    .opacity(model.config.bambuPrinter.enabled ? 1 : 0.55)
+                }
+
+                SettingsCard(title: "Printer Connection (LAN Only Mode)") {
+                    VStack(alignment: .leading, spacing: 12) {
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Printer Name")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                TextField("Bambu Printer", text: Binding(
+                                    get: { model.config.bambuPrinter.name },
+                                    set: { val in update { $0.name = val } }
+                                ))
+                                .textFieldStyle(.roundedBorder)
+                            }
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Printer IP Address")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                TextField("192.168.1.50", text: Binding(
+                                    get: { model.config.bambuPrinter.ip },
+                                    set: { val in update { $0.ip = val } }
+                                ))
+                                .textFieldStyle(.roundedBorder)
+                            }
+                        }
+
+                        HStack(spacing: 12) {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Serial Number")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                TextField("01P00A...", text: Binding(
+                                    get: { model.config.bambuPrinter.serial },
+                                    set: { val in update { $0.serial = val } }
+                                ))
+                                .textFieldStyle(.roundedBorder)
+                            }
+
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("LAN Access Code")
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                HStack(spacing: 6) {
+                                    Group {
+                                        if showAccessCode {
+                                            TextField("8-character code", text: Binding(
+                                                get: { model.config.bambuPrinter.accessCode },
+                                                set: { val in update { $0.accessCode = val } }
+                                            ))
+                                        } else {
+                                            SecureField("8-character code", text: Binding(
+                                                get: { model.config.bambuPrinter.accessCode },
+                                                set: { val in update { $0.accessCode = val } }
+                                            ))
+                                        }
+                                    }
+                                    .textFieldStyle(.roundedBorder)
+
+                                    Button {
+                                        showAccessCode.toggle()
+                                    } label: {
+                                        Image(systemName: showAccessCode ? "eye.slash" : "eye")
+                                            .font(.system(size: 12))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                    .buttonStyle(.plain)
+                                    .help(showAccessCode ? "Hide access code" : "Show access code")
+                                }
+                            }
+                        }
+
+                        Text("Find IP, Serial Number, and Access Code on your printer's screen under Settings → Network → LAN Only Mode.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+
+                        Divider()
+
+                        HStack(spacing: 10) {
+                            Button {
+                                testing = true
+                                testOK = nil
+                                testMessage = "Testing connection…"
+                                actions.testBambuConnection(model.config.bambuPrinter) { ok, msg in
+                                    testing = false
+                                    testOK = ok
+                                    testMessage = msg
+                                    if ok && model.config.bambuPrinter.enabled {
+                                        actions.reconnectBambu()
+                                    }
+                                }
+                            } label: {
+                                HStack(spacing: 6) {
+                                    if testing {
+                                        ProgressView().controlSize(.small)
+                                    } else {
+                                        Image(systemName: "bolt.horizontal.circle.fill")
+                                    }
+                                    Text("Test Connection")
+                                }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(testing || !model.config.bambuPrinter.isConfigured)
+
+                            if !testMessage.isEmpty {
+                                HStack(spacing: 5) {
+                                    if let ok = testOK {
+                                        Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                                            .foregroundStyle(ok ? .green : .orange)
+                                    }
+                                    Text(testMessage)
+                                        .font(.system(size: 12))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(2)
+                                }
+                            }
+
+                            Spacer()
+                        }
+                    }
+                }
+
+                if model.config.bambuPrinter.enabled {
+                    SettingsCard(title: "Live Card Preview") {
+                        BambuPrinterCard(
+                            config: model.config.bambuPrinter,
+                            snapshot: model.bambuSnapshot,
+                            onRefresh: actions.reconnectBambu
+                        )
+                        .frame(maxWidth: 280)
+                    }
+                }
+
+                Text("Your LAN access code stays strictly local in Hub's config on this Mac and is automatically stripped if you export your Hub setup.")
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 4)
             }
