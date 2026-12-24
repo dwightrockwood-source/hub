@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     var pendingBrightness: Int?
     var brightnessWork: DispatchWorkItem?
     let bambuManager = BambuPrinterManager()
+    let aiAutoApproveWatcher = AIAutoApproveWatcher.shared
 
     lazy var updaterController: SPUStandardUpdaterController = {
         SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
@@ -48,6 +49,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             }
         }
         bambuManager.configure(model.config.bambuPrinter)
+
+        aiAutoApproveWatcher.onStatus = { [weak self] s in
+            DispatchQueue.main.async { self?.model.aiAutoApproveStatus = s }
+        }
+        aiAutoApproveWatcher.configure(model.config.aiAutoApprove)
 
         item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "square.grid.2x2.fill", accessibilityDescription: appDisplayName)
@@ -139,6 +145,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             } else if !trimmed.isEmpty, let url = URL(string: "https://" + trimmed) {
                 NSWorkspace.shared.open(url)
             }
+        case .quickAction(.aiAutoApprove):
+            var cfg = model.config
+            cfg.aiAutoApprove.enabled.toggle()
+            model.config = cfg
+            ConfigStore.save(cfg)
+            aiAutoApproveWatcher.configure(cfg.aiAutoApprove)
         case .quickAction(let kind):
             QuickActionRunner.shared.run(kind) { [self] in
                 DispatchQueue.main.async { [self] in
@@ -201,6 +213,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                     BrightnessController.shared.hideShade()
                 }
                 bambuManager.configure(cfg.bambuPrinter)
+                aiAutoApproveWatcher.configure(cfg.aiAutoApprove)
             },
             runButton: { [self] btn in runButton(btn) },
             refreshIndicator: { [self] in refreshIndicator() },
@@ -352,6 +365,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             ConfigStore.save(cfg)
             BrightnessController.shared.controlMode = cfg.brightnessControlMode
             bambuManager.configure(cfg.bambuPrinter)
+            aiAutoApproveWatcher.configure(cfg.aiAutoApprove)
             refreshBrightness()
             refreshIndicator()
         }

@@ -9,6 +9,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case indicator = "Top Indicator"
     case brightness = "Brightness"
     case printer = "3D Printer"
+    case aiAutoApprove = "AI Auto-Allow"
     case general = "General"
     case updates = "Updates"
 
@@ -20,6 +21,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .indicator: return "dot.radiowaves.left.and.right"
         case .brightness: return "sun.max.fill"
         case .printer: return "cube.transparent.fill"
+        case .aiAutoApprove: return "checkmark.shield.fill"
         case .general: return "gearshape.fill"
         case .updates: return "arrow.triangle.2.circlepath"
         }
@@ -31,6 +33,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .indicator: return .green
         case .brightness: return .orange
         case .printer: return .teal
+        case .aiAutoApprove: return .green
         case .general: return .gray
         case .updates: return .blue
         }
@@ -173,6 +176,8 @@ struct SettingsWindowView: View {
                     BrightnessSettingsView(model: model, actions: actions)
                 case .printer:
                     BambuPrinterSettingsView(model: model, actions: actions)
+                case .aiAutoApprove:
+                    AIAutoApproveSettingsView(model: model, actions: actions)
                 case .general:
                     GeneralSettingsView(model: model, actions: actions)
                 case .updates:

@@ -12,6 +12,9 @@ final class QuickActionRunner {
 
     func run(_ kind: QuickActionKind, onStateChange: @escaping () -> Void) {
         switch kind {
+        case .aiAutoApprove:
+            break // Handled by AppDelegate (toggles the AI Auto-Allow watcher).
+
         case .toggleDarkMode:
             runAppleScript(#"tell application "System Events" to tell appearance preferences to set dark mode to not dark mode"#)
 

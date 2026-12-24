@@ -438,7 +438,7 @@ struct PanelView: View {
                 } else {
                     VStack(spacing: 10) {
                         ForEach(rows) { row in
-                            SnapRowView(row: row, totalWidth: 268, keepAwakeActive: model.keepAwakeActive) { btn in
+                            SnapRowView(row: row, totalWidth: 268, keepAwakeActive: model.keepAwakeActive, aiAutoApproveActive: model.config.aiAutoApprove.enabled) { btn in
                                 runButton(btn)
                             }
                         }
@@ -493,6 +493,7 @@ struct SnapRowView: View {
     let row: SnapButtonRow
     let totalWidth: CGFloat
     let keepAwakeActive: Bool
+    var aiAutoApproveActive: Bool = false
     var onTap: (HubButton) -> Void
 
     private let spacing: CGFloat = 10
@@ -506,6 +507,7 @@ struct SnapRowView: View {
                 let w = usable * CGFloat(btn.width.columns) / spanSum
                 let active: Bool = {
                     if case .quickAction(.toggleKeepAwake) = btn.action { return keepAwakeActive }
+                    if case .quickAction(.aiAutoApprove) = btn.action { return aiAutoApproveActive }
                     return false
                 }()
                 ActionTile(

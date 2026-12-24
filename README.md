@@ -14,7 +14,7 @@
 [![Latest Release](https://img.shields.io/github/v/release/dwightrockwood-source/hub?label=release&color=brightgreen)](https://github.com/dwightrockwood-source/hub/releases/latest)
 [![GitHub Stars](https://img.shields.io/github/stars/dwightrockwood-source/hub?style=social)](https://github.com/dwightrockwood-source/hub/stargazers)
 
-### [⬇️ Download Hub v2.2.0 (.dmg)](https://github.com/dwightrockwood-source/hub/releases/download/v2.2.0/Hub.dmg)
+### [⬇️ Download Hub v2.3.0 (.dmg)](https://github.com/dwightrockwood-source/hub/releases/download/v2.3.0/Hub.dmg)
 
 <img src="assets/preview.png" alt="Hub menu bar popover and the Settings Studio with live drag-and-drop preview, window mode recorder, and top indicators" width="100%">
 
@@ -44,6 +44,7 @@ Hub lives in your menu bar and puts the things you do all day — arranging wind
 | 🔆 | **Dual Brightness Control** | Use **real display brightness** (built-in screen, Apple displays, and external monitors with DDC/CI) or a click-through **Dark Overlay** dimmer for monitors and adapters that block hardware brightness. Or hide the slider. |
 | 📊 | **Live Top Indicators** | Put a live status pill at the top of Hub: Battery, Wi-Fi, CPU & Memory, Audio Output, Keep Awake, Clock & Date, or a Network Device check that shows if another computer on your network is online. |
 | 🖨️ | **Bambu Lab 3D Printer Progress Bar** | Optional live progress card inside Hub over LAN Only Mode MQTT (zero external dependencies) — shows print percentage, time remaining, layer progress, nozzle/bed temps, and a built-in **Test Connection** tool in Settings. |
+| 🛡️ | **AI Auto-Allow** | A toggle button (styled like Keep Awake) that answers permission popups from AI apps such as Claude, ChatGPT, Cursor, Grok, and Gemini, including AI sites in browsers. It clicks **Always Allow**, or **Allow** when there is no Always Allow button. Before clicking, a quick local safety check reads the popup text and clicks **Deny** only when the request is clearly unsafe (deleting or wiping files, `sudo` or disabling security, passwords or secrets, purchases, destructive commands). If it cannot tell what is being asked, it leaves the popup for you. Off by default; popup text never leaves your Mac. |
 | 💾 | **Export & Import Setups** | Back up or share your whole Hub layout as a JSON file, or start fresh with the Clean Starter setup. |
 | 🚀 | **Launch at Login** | Optional, one toggle. |
 
@@ -51,7 +52,7 @@ Hub lives in your menu bar and puts the things you do all day — arranging wind
 
 ### Option 1 — Download (easiest)
 
-1. Download **[Hub v2.2.0 (.dmg)](https://github.com/dwightrockwood-source/hub/releases/download/v2.2.0/Hub.dmg)**.
+1. Download **[Hub v2.3.0 (.dmg)](https://github.com/dwightrockwood-source/hub/releases/download/v2.3.0/Hub.dmg)**.
 2. Open the DMG and drag **Hub** into **Applications**.
 3. Open Hub — it appears as a grid icon in your menu bar. Click it, then open **Settings** to customize.
 
@@ -88,6 +89,7 @@ hub/
 │   ├── QuickActions.swift    Plug-and-play quick actions
 │   ├── TopIndicators.swift   Live top status indicators
 │   ├── BambuPrinter.swift    Native LAN MQTT client & delta-state tracker
+│   ├── AIAutoApprove*.swift  AI permission popup watcher, local safety check
 │   └── NetworkDeviceCheck.swift
 ├── assets/               Icon and preview images
 ├── Info.plist

@@ -124,6 +124,7 @@ enum QuickActionKind: String, Codable, CaseIterable, Identifiable {
     case sleepDisplay
     case lockScreen
     case emptyTrash
+    case aiAutoApprove
 
     var id: String { rawValue }
 
@@ -138,6 +139,7 @@ enum QuickActionKind: String, Codable, CaseIterable, Identifiable {
         case .sleepDisplay: return "Sleep Display"
         case .lockScreen: return "Lock Screen"
         case .emptyTrash: return "Empty Trash"
+        case .aiAutoApprove: return "AI Auto-Allow"
         }
     }
 
@@ -152,6 +154,7 @@ enum QuickActionKind: String, Codable, CaseIterable, Identifiable {
         case .sleepDisplay: return "Turns off your displays right away."
         case .lockScreen: return "Locks your Mac immediately."
         case .emptyTrash: return "Empties the Finder Trash cleanly."
+        case .aiAutoApprove: return "Turns on answering AI permission popups: clicks Always Allow (or Allow if there is no Always Allow), and Deny only for clearly unsafe requests."
         }
     }
 
@@ -166,6 +169,7 @@ enum QuickActionKind: String, Codable, CaseIterable, Identifiable {
         case .sleepDisplay: return "moon.zzz.fill"
         case .lockScreen: return "lock.fill"
         case .emptyTrash: return "trash.fill"
+        case .aiAutoApprove: return "checkmark.shield.fill"
         }
     }
 
@@ -180,6 +184,7 @@ enum QuickActionKind: String, Codable, CaseIterable, Identifiable {
         case .sleepDisplay: return "#007AFF"
         case .lockScreen: return "#AF52DE"
         case .emptyTrash: return "#FF3B30"
+        case .aiAutoApprove: return "#34C759"
         }
     }
 }
@@ -408,14 +413,16 @@ struct HubConfig: Codable, Equatable {
     var brightnessControlMode: BrightnessControlMode = .darkOverlay
     var topIndicator: TopIndicatorConfig
     var bambuPrinter: BambuPrinterConfig = BambuPrinterConfig()
+    var aiAutoApprove: AIAutoApproveConfig = AIAutoApproveConfig()
 
     enum CodingKeys: String, CodingKey {
-        case version, buttons, showButtons, showBrightness, brightnessControlMode, topIndicator, statusDot, bambuPrinter
+        case version, buttons, showButtons, showBrightness, brightnessControlMode, topIndicator, statusDot, bambuPrinter, aiAutoApprove
     }
 
     init(version: Int = 3, buttons: [HubButton], showButtons: Bool = true, showBrightness: Bool = true,
          brightnessControlMode: BrightnessControlMode = .darkOverlay, topIndicator: TopIndicatorConfig,
-         bambuPrinter: BambuPrinterConfig = BambuPrinterConfig()) {
+         bambuPrinter: BambuPrinterConfig = BambuPrinterConfig(),
+         aiAutoApprove: AIAutoApproveConfig = AIAutoApproveConfig()) {
         self.version = version
         self.buttons = buttons
         self.showButtons = showButtons
@@ -423,6 +430,7 @@ struct HubConfig: Codable, Equatable {
         self.brightnessControlMode = brightnessControlMode
         self.topIndicator = topIndicator
         self.bambuPrinter = bambuPrinter
+        self.aiAutoApprove = aiAutoApprove
     }
 
     init(from decoder: Decoder) throws {
@@ -444,6 +452,7 @@ struct HubConfig: Codable, Equatable {
             topIndicator = TopIndicatorConfig(kind: .battery, customLabel: "", networkHost: "")
         }
         bambuPrinter = try c.decodeIfPresent(BambuPrinterConfig.self, forKey: .bambuPrinter) ?? BambuPrinterConfig()
+        aiAutoApprove = (try? c.decodeIfPresent(AIAutoApproveConfig.self, forKey: .aiAutoApprove)) ?? AIAutoApproveConfig()
     }
 
     func encode(to encoder: Encoder) throws {
@@ -455,6 +464,7 @@ struct HubConfig: Codable, Equatable {
         try c.encode(brightnessControlMode, forKey: .brightnessControlMode)
         try c.encode(topIndicator, forKey: .topIndicator)
         try c.encode(bambuPrinter, forKey: .bambuPrinter)
+        try c.encode(aiAutoApprove, forKey: .aiAutoApprove)
     }
 }
 
@@ -498,6 +508,7 @@ enum PlugAndPlayCatalog {
             // System
             PlugAndPlayTemplate(id: "darkmode", category: .system, title: "Dark Mode", subtitle: QuickActionKind.toggleDarkMode.subtitle, symbol: "moon.stars.fill", colorHex: "#5856D6", defaultWidth: .third, action: .quickAction(kind: .toggleDarkMode)),
             PlugAndPlayTemplate(id: "mute", category: .system, title: "Mute Audio", subtitle: QuickActionKind.toggleMute.subtitle, symbol: "speaker.slash.fill", colorHex: "#FF3B30", defaultWidth: .third, action: .quickAction(kind: .toggleMute)),
+            PlugAndPlayTemplate(id: "aiautoallow", category: .productivity, title: "AI Auto-Allow", subtitle: QuickActionKind.aiAutoApprove.subtitle, symbol: "checkmark.shield.fill", colorHex: "#34C759", defaultWidth: .third, action: .quickAction(kind: .aiAutoApprove)),
             PlugAndPlayTemplate(id: "keepawake", category: .system, title: "Keep Awake", subtitle: QuickActionKind.toggleKeepAwake.subtitle, symbol: "cup.and.saucer.fill", colorHex: "#FF9500", defaultWidth: .third, action: .quickAction(kind: .toggleKeepAwake)),
             PlugAndPlayTemplate(id: "lock", category: .system, title: "Lock Screen", subtitle: QuickActionKind.lockScreen.subtitle, symbol: "lock.fill", colorHex: "#AF52DE", defaultWidth: .third, action: .quickAction(kind: .lockScreen)),
             PlugAndPlayTemplate(id: "sleepdisplay", category: .system, title: "Sleep Screen", subtitle: QuickActionKind.sleepDisplay.subtitle, symbol: "moon.zzz.fill", colorHex: "#007AFF", defaultWidth: .third, action: .quickAction(kind: .sleepDisplay)),
@@ -604,7 +615,20 @@ enum ConfigStore {
 
     static func load() -> HubConfig {
         if let data = try? Data(contentsOf: configURL),
-           let cfg = try? JSONDecoder().decode(HubConfig.self, from: data) {
+           var cfg = try? JSONDecoder().decode(HubConfig.self, from: data) {
+            if !cfg.aiAutoApprove.buttonPlaced {
+                let already = cfg.buttons.contains { btn in
+                    if case .quickAction(.aiAutoApprove) = btn.action { return true }
+                    return false
+                }
+                if !already {
+                    cfg.buttons.append(HubButton(title: "AI Auto-Allow", symbol: "checkmark.shield.fill", colorHex: "#34C759",
+                                                 width: .third, size: .regular, visible: true,
+                                                 action: .quickAction(kind: .aiAutoApprove)))
+                }
+                cfg.aiAutoApprove.buttonPlaced = true
+                save(cfg)
+            }
             return cfg
         }
         let migrated = defaultConfig()
@@ -678,6 +702,7 @@ final class HubModel: ObservableObject {
     @Published var config: HubConfig = ConfigStore.load()
     @Published var indicator: TopIndicatorSnapshot = .hidden
     @Published var bambuSnapshot: BambuPrinterSnapshot = BambuPrinterSnapshot()
+    @Published var aiAutoApproveStatus: AIAutoApproveStatus = AIAutoApproveStatus()
     @Published var accessibilityOK = true
     @Published var brightness: Double = 100
     @Published var activeBrightnessDescription: String = ""
